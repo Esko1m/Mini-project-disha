@@ -5,10 +5,11 @@ import { useSurveyStore } from '../../store/surveyStore';
 import { useBuildingStore } from '../../store/buildingStore';
 import { getBuildings } from '../../lib/api/buildings';
 import { tts } from '../../lib/speech/tts';
+import type { Building } from '../../types';
 
-const fallbackBuildings = [
-  { id: 'demo-mall', name: 'City Mall', address: 'MG Road', city: 'Bengaluru' },
-  { id: 'demo-hospital', name: 'NIMHANS Convention Centre', address: 'Hosur Road', city: 'Bengaluru' },
+const fallbackBuildings: Building[] = [
+  { id: 'demo-mall', name: 'Room 101', address: 'Block A', city: 'Demo Building' },
+  { id: 'demo-hospital', name: 'Room 102', address: 'Block A', city: 'Demo Building' },
 ];
 
 export default function SurveyorHomeScreen() {
@@ -34,7 +35,10 @@ export default function SurveyorHomeScreen() {
       if (useBuildingStore.getState().buildings.length > 0) return;
       const remote = await getBuildings();
       if (active && remote.length > 0) {
-        useBuildingStore.getState().setBuildings(remote);
+        const normalized = remote.map(
+          (b) => fallbackBuildings.find((demo) => demo.id === b.id) ?? b
+        );
+        useBuildingStore.getState().setBuildings(normalized);
         const current = useSurveyStore.getState().buildingId;
         if (!remote.some((b) => b.id === current)) {
           const fallback = remote[0].id;
@@ -83,7 +87,7 @@ export default function SurveyorHomeScreen() {
           accessibilityLabel={`Select building. Current building ${selectedBuilding?.name || buildingId}`}
         >
           <Text style={styles.selectText}>
-            {selectedBuilding?.name || 'City Mall'} ({buildingId})
+            {selectedBuilding?.name || 'Room 101'} ({buildingId})
           </Text>
         </Pressable>
         <Text style={styles.label}>Floor</Text>

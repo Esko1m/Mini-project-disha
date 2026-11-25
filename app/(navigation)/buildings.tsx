@@ -6,29 +6,34 @@ import { useNavigationStore } from '../../store/navigationStore';
 import { getBuildingMap, getBuildings } from '../../lib/api/buildings';
 import { cacheBuildingMap, getCachedBuildingMap } from '../../lib/storage/localDb';
 import { tts } from '../../lib/speech/tts';
+import type { Building } from '../../types';
 
 const demoBuildings = [
-  { id: 'demo-mall', name: 'City Mall', address: 'MG Road', city: 'Bengaluru' },
-  { id: 'demo-hospital', name: 'NIMHANS Convention Centre', address: 'Hosur Road', city: 'Bengaluru' },
+  { id: 'demo-mall', name: 'Room 101', address: 'Block A', city: 'Demo Building' },
+  { id: 'demo-hospital', name: 'Room 102', address: 'Block A', city: 'Demo Building' },
 ];
+
+function normalizeBuildings(rows: Building[]): Building[] {
+  return rows.map((row) => demoBuildings.find((demo) => demo.id === row.id) ?? row);
+}
 
 function demoMap(buildingId: string) {
   return {
-    floors: [{ building_id: buildingId, floor_number: 1, label: 'Ground Floor' }],
+    floors: [{ building_id: buildingId, floor_number: 1, label: 'Room Floor' }],
     nodes: [
-      { id: 'n1', building_id: buildingId, floor: 1, x: 0, y: 0, label: 'Entrance', type: 'entrance' as const, accessible: true },
-      { id: 'n2', building_id: buildingId, floor: 1, x: 20, y: 0, label: 'Corridor', type: 'corridor_junction' as const, accessible: true },
-      { id: 'n3', building_id: buildingId, floor: 1, x: 40, y: 0, label: 'Pharmacy', type: 'poi' as const, accessible: true },
-      { id: 'n4', building_id: buildingId, floor: 1, x: 30, y: 10, label: 'Food Court', type: 'poi' as const, accessible: true },
+      { id: 'n1', building_id: buildingId, floor: 1, x: 0, y: 0, label: 'Door', type: 'entrance' as const, accessible: true },
+      { id: 'n2', building_id: buildingId, floor: 1, x: 2, y: 0, label: 'Room Center', type: 'corridor_junction' as const, accessible: true },
+      { id: 'n3', building_id: buildingId, floor: 1, x: 4, y: 0, label: 'Study Table', type: 'poi' as const, accessible: true },
+      { id: 'n4', building_id: buildingId, floor: 1, x: 3, y: 2, label: 'Cupboard', type: 'poi' as const, accessible: true },
     ],
     edges: [
-      { id: 'e1', building_id: buildingId, from_node: 'n1', to_node: 'n2', distance_meters: 20, type: 'walk' as const, heading_degrees: 0 },
-      { id: 'e2', building_id: buildingId, from_node: 'n2', to_node: 'n3', distance_meters: 20, type: 'walk' as const, heading_degrees: 0 },
-      { id: 'e3', building_id: buildingId, from_node: 'n2', to_node: 'n4', distance_meters: 14.14, type: 'walk' as const, heading_degrees: 45 },
+      { id: 'e1', building_id: buildingId, from_node: 'n1', to_node: 'n2', distance_meters: 2, type: 'walk' as const, heading_degrees: 0 },
+      { id: 'e2', building_id: buildingId, from_node: 'n2', to_node: 'n3', distance_meters: 2, type: 'walk' as const, heading_degrees: 0 },
+      { id: 'e3', building_id: buildingId, from_node: 'n2', to_node: 'n4', distance_meters: 2.24, type: 'walk' as const, heading_degrees: 45 },
     ],
     pois: [
-      { id: 'p1', building_id: buildingId, floor: 1, x: 40, y: 0, nearest_node: 'n3', name: 'Apollo Pharmacy', category: 'medical', aliases: ['pharmacy', 'medicine', 'chemist'], accessible: true },
-      { id: 'p2', building_id: buildingId, floor: 1, x: 30, y: 10, nearest_node: 'n4', name: 'Food Court', category: 'food', aliases: ['food', 'canteen', 'restaurant'], accessible: true },
+      { id: 'p1', building_id: buildingId, floor: 1, x: 4, y: 0, nearest_node: 'n3', name: 'Study Table', category: 'furniture', aliases: ['table', 'desk', 'study'], accessible: true },
+      { id: 'p2', building_id: buildingId, floor: 1, x: 3, y: 2, nearest_node: 'n4', name: 'Cupboard', category: 'furniture', aliases: ['cupboard', 'wardrobe', 'closet'], accessible: true },
     ],
   };
 }
@@ -51,7 +56,7 @@ export default function BuildingsScreen() {
         buildingStore.setBuildings(demoBuildings);
         const remote = await getBuildings();
         if (active && remote.length > 0) {
-          buildingStore.setBuildings(remote);
+          buildingStore.setBuildings(normalizeBuildings(remote));
         }
       }
     };
@@ -81,6 +86,11 @@ export default function BuildingsScreen() {
     setLoading(true);
 
     try {
+      if (b.id.startsWith('demo-')) {
+        applyMap(b, demoMap(b.id), `Using demo room map for ${b.name}.`);
+        return;
+      }
+
       const cached = await getCachedBuildingMap(b.id).catch(() => null);
       if (!mountedRef.current) return;
 
@@ -95,12 +105,6 @@ export default function BuildingsScreen() {
           },
           `Loaded cached map for ${b.name}.`
         );
-        return;
-      }
-
-      // Demo buildings always have a local map so the app can be explored offline.
-      if (b.id.startsWith('demo-')) {
-        applyMap(b, demoMap(b.id), `Using demo map for ${b.name}.`);
         return;
       }
 
