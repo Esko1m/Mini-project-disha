@@ -37,8 +37,8 @@ INSERT INTO navigation_edges (id, building_id, from_node, to_node, distance_mete
   ('e0000000-0000-4000-8000-000000000002', 'demo-mall', 'room1-center', 'room1-table', 2, 'walk', 0),
   ('e0000000-0000-4000-8000-000000000003', 'demo-hospital', 'room2-door', 'room2-center', 2, 'walk', 0),
   ('e0000000-0000-4000-8000-000000000004', 'demo-hospital', 'room2-center', 'room2-bed', 2, 'walk', 0),
-  ('e0000000-0000-4000-8000-000000000005', 'demo-mall', 'room1-center', 'room1-cupboard', 2.24, 'walk', 45),
-  ('e0000000-0000-4000-8000-000000000006', 'demo-hospital', 'room2-center', 'room2-desk', 2.24, 'walk', 45)
+  ('e0000000-0000-4000-8000-000000000005', 'demo-mall', 'room1-center', 'room1-cupboard', 2.24, 'walk', 63.4),
+  ('e0000000-0000-4000-8000-000000000006', 'demo-hospital', 'room2-center', 'room2-desk', 2.24, 'walk', 63.4)
 ON CONFLICT (id) DO UPDATE
 SET from_node = EXCLUDED.from_node,
     to_node = EXCLUDED.to_node,

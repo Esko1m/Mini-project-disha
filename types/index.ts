@@ -59,6 +59,16 @@ export interface Building {
   city?: string;
 }
 
+export interface RoomGeometry {
+  id: string;
+  building_id: string;
+  floor: number;
+  name: string;
+  points: { x: number; y: number }[];
+  doors?: { x: number; y: number; angle?: number; width?: number }[];
+  walls?: { from: { x: number; y: number }; to: { x: number; y: number } }[];
+}
+
 export interface Floor {
   id?: string;
   building_id: string;

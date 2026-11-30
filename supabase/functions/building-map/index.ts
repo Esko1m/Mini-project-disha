@@ -48,12 +48,13 @@ serve(async (req) => {
       );
     }
 
-    const [building, floors, nodes, edges, pois] = await Promise.all([
+    const [building, floors, nodes, edges, pois, rooms] = await Promise.all([
       supabase.from("buildings").select("*").eq("id", buildingId).maybeSingle(),
       supabase.from("floors").select("*").eq("building_id", buildingId),
       supabase.from("navigation_nodes").select("*").eq("building_id", buildingId),
       supabase.from("navigation_edges").select("*").eq("building_id", buildingId),
       supabase.from("points_of_interest").select("*").eq("building_id", buildingId),
+      supabase.from("floor_rooms").select("*").eq("building_id", buildingId),
     ]);
 
     if (building.error) throw building.error;
@@ -68,6 +69,7 @@ serve(async (req) => {
       JSON.stringify({
         building: building.data,
         floors: floors.data || [],
+        rooms: rooms.data || [],
         nodes: nodes.data || [],
         edges: edges.data || [],
         pois: pois.data || [],

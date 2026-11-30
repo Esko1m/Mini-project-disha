@@ -19,7 +19,23 @@ function normalizeBuildings(rows: Building[]): Building[] {
 
 function demoMap(buildingId: string) {
   return {
-    floors: [{ building_id: buildingId, floor_number: 1, label: 'Room Floor' }],
+    floors: [{ building_id: buildingId, floor_number: 1, label: 'Room Floor', width_meters: 6, height_meters: 4 }],
+    rooms: [
+      {
+        id: `${buildingId}-room`,
+        building_id: buildingId,
+        floor: 1,
+        name: buildingId === 'demo-hospital' ? 'Room 102' : 'Room 101',
+        points: [
+          { x: -1, y: -1.2 },
+          { x: 5, y: -1.2 },
+          { x: 5, y: 3.2 },
+          { x: -1, y: 3.2 },
+        ],
+        doors: [{ x: -1, y: 0, angle: Math.PI / 2, width: 1.2 }],
+        walls: [],
+      },
+    ],
     nodes: [
       { id: 'n1', building_id: buildingId, floor: 1, x: 0, y: 0, label: 'Door', type: 'entrance' as const, accessible: true },
       { id: 'n2', building_id: buildingId, floor: 1, x: 2, y: 0, label: 'Room Center', type: 'corridor_junction' as const, accessible: true },
@@ -29,7 +45,7 @@ function demoMap(buildingId: string) {
     edges: [
       { id: 'e1', building_id: buildingId, from_node: 'n1', to_node: 'n2', distance_meters: 2, type: 'walk' as const, heading_degrees: 0 },
       { id: 'e2', building_id: buildingId, from_node: 'n2', to_node: 'n3', distance_meters: 2, type: 'walk' as const, heading_degrees: 0 },
-      { id: 'e3', building_id: buildingId, from_node: 'n2', to_node: 'n4', distance_meters: 2.24, type: 'walk' as const, heading_degrees: 45 },
+      { id: 'e3', building_id: buildingId, from_node: 'n2', to_node: 'n4', distance_meters: 2.24, type: 'walk' as const, heading_degrees: 63.4 },
     ],
     pois: [
       { id: 'p1', building_id: buildingId, floor: 1, x: 4, y: 0, nearest_node: 'n3', name: 'Study Table', category: 'furniture', aliases: ['table', 'desk', 'study'], accessible: true },
@@ -70,7 +86,7 @@ export default function BuildingsScreen() {
 
   const applyMap = (
     b: any,
-    map: { floors: any[]; nodes: any[]; edges: any[]; pois: any[] },
+    map: { floors: any[]; rooms?: any[]; nodes: any[]; edges: any[]; pois: any[] },
     message: string
   ) => {
     buildingStore.selectBuilding(b);
@@ -99,6 +115,7 @@ export default function BuildingsScreen() {
           b,
           {
             floors: Array.isArray(cached.floors) ? cached.floors : [],
+            rooms: Array.isArray(cached.rooms) ? cached.rooms : [],
             nodes: cached.nodes,
             edges: Array.isArray(cached.edges) ? cached.edges : [],
             pois: Array.isArray(cached.pois) ? cached.pois : [],

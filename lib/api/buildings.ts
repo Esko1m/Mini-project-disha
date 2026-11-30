@@ -1,10 +1,11 @@
 import api, { isLocalApiEnabled } from './client';
 import { supabase } from '../supabase';
-import type { Building, Floor, NavigationEdge, NavigationNode, PointOfInterest } from '../../types';
+import type { Building, Floor, NavigationEdge, NavigationNode, PointOfInterest, RoomGeometry } from '../../types';
 
 export interface BuildingMap {
   building: Building;
   floors: Floor[];
+  rooms?: RoomGeometry[];
   nodes: NavigationNode[];
   edges: NavigationEdge[];
   pois: PointOfInterest[];
@@ -45,12 +46,13 @@ export async function getBuildingMap(buildingId: string): Promise<BuildingMap | 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
     try {
-      const [building, floors, nodes, edges, pois] = await Promise.all([
+      const [building, floors, nodes, edges, pois, rooms] = await Promise.all([
         supabase.from('buildings').select('*').eq('id', buildingId).abortSignal(controller.signal).maybeSingle(),
         supabase.from('floors').select('*').eq('building_id', buildingId).abortSignal(controller.signal),
         supabase.from('navigation_nodes').select('*').eq('building_id', buildingId).abortSignal(controller.signal),
         supabase.from('navigation_edges').select('*').eq('building_id', buildingId).abortSignal(controller.signal),
         supabase.from('points_of_interest').select('*').eq('building_id', buildingId).abortSignal(controller.signal),
+        supabase.from('floor_rooms').select('*').eq('building_id', buildingId).abortSignal(controller.signal),
       ]);
 
       const failed = [building, floors, nodes, edges, pois].find(
@@ -62,6 +64,7 @@ export async function getBuildingMap(buildingId: string): Promise<BuildingMap | 
         return {
           building: building.data as Building,
           floors: (floors.data ?? []) as Floor[],
+          rooms: (rooms.data ?? []) as RoomGeometry[],
           nodes: (nodes.data ?? []) as NavigationNode[],
           edges: (edges.data ?? []) as NavigationEdge[],
           pois: (pois.data ?? []) as PointOfInterest[],

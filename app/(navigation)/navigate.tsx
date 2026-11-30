@@ -70,6 +70,8 @@ export default function NavigateScreen() {
   const nav = useNavigationStore();
   const nodes = useBuildingStore((s) => s.nodes);
   const edges = useBuildingStore((s) => s.edges);
+  const rooms = useBuildingStore((s) => s.rooms);
+  const floors = useBuildingStore((s) => s.floors);
   const screenOn = useSettingsStore((s) => s.screenOn);
   const [pathNodes, setPathNodes] = useState<string[]>([]);
   const [currentNodeId, setCurrentNodeId] = useState<string | null>(null);
@@ -203,7 +205,10 @@ export default function NavigateScreen() {
           : `Continue towards ${nextNode?.label || 'the next waypoint'}.`;
 
       nav.setInstruction(instruction);
-      nav.setDistanceRemaining(pathDistance(route.slice(index), edges));
+      nav.setDistanceRemaining(
+        edge?.distance_meters ??
+          (nextNode ? Math.hypot(nextNode.x - node.x, nextNode.y - node.y) : 0)
+      );
       tts.speak(instruction, 'high');
       impact();
     };
@@ -328,7 +333,6 @@ export default function NavigateScreen() {
 
         const index = currentIndex >= 0 ? currentIndex : nearestIndex;
         const nextNode = nodes.find((n) => n.id === path[index + 1]);
-        const rest = pathDistance(path.slice(index + 1), edges);
         const edgeToNext = nextNode
           ? getEdgeBetween(edges, path[index], nextNode.id)
           : null;
@@ -337,7 +341,7 @@ export default function NavigateScreen() {
             ? Math.hypot(location.x - nextNode.x, location.y - nextNode.y)
             : edgeToNext?.distance_meters ?? 0
           : 0;
-        nav.setDistanceRemaining(Math.max(0, toNext + rest));
+        nav.setDistanceRemaining(Math.max(0, toNext));
       } finally {
         locatingRef.current = false;
       }
@@ -413,6 +417,15 @@ export default function NavigateScreen() {
     router.replace('/(navigation)');
   };
 
+  const activeFloor = floors.find((floor) => floor.floor_number === nav.currentFloor);
+  const floorSize = activeFloor?.width_meters || activeFloor?.height_meters
+    ? {
+        width: activeFloor.width_meters ?? 8,
+        height: activeFloor.height_meters ?? 8,
+      }
+    : undefined;
+  const hasFix = !!nav.position && nav.confidence >= MIN_CONFIDENCE;
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -431,18 +444,22 @@ export default function NavigateScreen() {
         <FloorMap
           nodes={nodes}
           edges={edges}
+          rooms={rooms}
           path={pathNodes}
           floor={nav.currentFloor}
           position={nav.position}
+          confidence={nav.confidence}
+          currentNodeId={currentNodeId}
           destination={nav.destination}
+          floorSize={floorSize}
         />
       </View>
       <View style={styles.mapStatus}>
         <Text style={styles.mapSubtext}>
           Position:{' '}
-          {nav.position
+          {hasFix && nav.position
             ? `(${nav.position.x.toFixed(1)}, ${nav.position.y.toFixed(1)})`
-            : 'Locating...'}
+            : 'Unknown'}
         </Text>
         <Text style={styles.mapSubtext}>
           Confidence: {(nav.confidence * 100).toFixed(0)}%
