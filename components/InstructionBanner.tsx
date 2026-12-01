@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 interface InstructionBannerProps {
   instruction: string;
@@ -6,10 +7,50 @@ interface InstructionBannerProps {
   floor?: number;
 }
 
-export default function InstructionBanner({ instruction, distanceRemaining, floor }: InstructionBannerProps) {
+export default function InstructionBanner({
+  instruction,
+  distanceRemaining,
+  floor,
+}: InstructionBannerProps) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(10)).current;
+
+  useEffect(() => {
+    let active = true;
+
+    AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
+      if (!active) return;
+
+      opacity.setValue(0);
+      translateY.setValue(reduced ? 0 : 10);
+      Animated.parallel([
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: reduced ? 120 : 260,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.spring(translateY, {
+          toValue: 0,
+          stiffness: 340,
+          damping: 28,
+          mass: 0.8,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [instruction, opacity, translateY]);
+
   return (
-    <View
-      style={styles.container}
+    <Animated.View
+      style={[
+        styles.container,
+        { opacity, transform: [{ translateY }] },
+      ]}
       accessible={true}
       accessibilityLiveRegion="assertive"
       accessibilityLabel={instruction}
@@ -23,30 +64,40 @@ export default function InstructionBanner({ instruction, distanceRemaining, floo
         )}
         {typeof floor === 'number' && <Text style={styles.meta}>Floor: {floor}</Text>}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#1a1a1a',
-    padding: 16,
-    borderRadius: 12,
-    margin: 16,
+    backgroundColor: '#1C1C1E',
+    borderColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    padding: 18,
+    borderRadius: 22,
+    marginHorizontal: 16,
+    marginVertical: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.24,
+    shadowRadius: 18,
+    elevation: 6,
   },
   instruction: {
-    color: '#fff',
-    fontSize: 22,
+    color: '#F2F2F7',
+    fontSize: 24,
     fontWeight: '700',
     lineHeight: 30,
+    letterSpacing: 0.1,
   },
   metaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 8,
+    marginTop: 10,
   },
   meta: {
-    color: '#ccc',
-    fontSize: 16,
+    color: '#AEAEB2',
+    fontSize: 15,
+    fontWeight: '500',
   },
 });

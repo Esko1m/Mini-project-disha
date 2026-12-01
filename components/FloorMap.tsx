@@ -573,6 +573,8 @@ export default function FloorMap({
               x={label.labelX}
               y={label.labelY}
               fill={label.fill}
+              stroke="none"
+              strokeWidth={0}
               fontSize={fontSize}
               fontWeight={label.bold ? '700' : '500'}
               textAnchor={label.textAnchor}

@@ -480,7 +480,7 @@ export default function NavigateScreen() {
           accessibilityRole="button"
           accessibilityLabel="Repeat instruction"
         >
-          <Text style={styles.controlText}>🔁 Repeat</Text>
+          <Text style={styles.controlText} numberOfLines={1}>🔁 Repeat</Text>
         </Pressable>
         <Pressable
           style={[styles.controlBtn, voice.isListening && styles.controlBtnActive]}
