@@ -578,6 +578,8 @@ export default function FloorMap({
               fontSize={fontSize}
               fontWeight={label.bold ? '700' : '500'}
               textAnchor={label.textAnchor}
+              letterSpacing="0"
+              textScaleX="1"
             >
               {label.text}
             </SvgText>
