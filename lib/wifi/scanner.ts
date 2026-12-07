@@ -88,7 +88,9 @@ export async function scanWifiDetailed(): Promise<ScanResult> {
   if (Platform.OS === 'ios') {
     try {
       const ssid = await WifiManager.getCurrentWifiSSID();
-      if (!ssid) return { readings: [], reason: 'no_results' };
+      if (ssid) {
+        return { readings: [{ bssid: `ssid:${ssid}`, ssid: String(ssid), rssi: -50, frequency: 0 }] };
+      }
       return { readings: [], reason: 'no_results' };
     } catch {
       return { readings: [], reason: 'no_results' };
@@ -96,8 +98,6 @@ export async function scanWifiDetailed(): Promise<ScanResult> {
   }
 
   const hasPerm = await ensureWifiScanPermission();
-  if (!hasPerm) return { readings: [], reason: 'permission_denied' };
-
   const locationOn = await ensureLocationEnabled();
   const wifiOn = await ensureWifiEnabled();
 
@@ -126,22 +126,28 @@ export async function scanWifiDetailed(): Promise<ScanResult> {
   }
 
   try {
-    const ssid = await WifiManager.getCurrentWifiSSID?.();
-    const bssid = await (WifiManager as any).getBSSID?.();
+    const ssidRaw = await WifiManager.getCurrentWifiSSID?.();
+    const bssidRaw = await (WifiManager as any).getBSSID?.();
     const level = await (WifiManager as any).getCurrentSignalStrength?.();
-    if (ssid) {
+    const ssid = String(ssidRaw || '').trim();
+    const bssid = String(bssidRaw || '').trim();
+    const unknownSsid = !ssid || ssid === '<unknown ssid>' || ssid === '0x' || ssid.toLowerCase() === 'unknown ssid';
+    if (!unknownSsid || (bssid && bssid !== '00:00:00:00:00:00')) {
       const rssi = typeof level === 'number' ? level : Number(level);
+      const finalSsid = unknownSsid ? 'Connected WiFi' : ssid;
+      const finalBssid = bssid && bssid !== '00:00:00:00:00:00' ? bssid : `ssid:${finalSsid}`;
       return {
         readings: [{
-          bssid: String(bssid || `ssid:${ssid}`),
-          ssid: String(ssid),
-          rssi: Number.isFinite(rssi) ? rssi : -100,
+          bssid: finalBssid,
+          ssid: finalSsid,
+          rssi: Number.isFinite(rssi) ? rssi : -50,
           frequency: 0,
         }],
       };
     }
   } catch {}
 
+  if (!hasPerm) return { readings: [], reason: 'permission_denied' };
   if (!locationOn) return { readings: [], reason: 'location_off' };
   if (!wifiOn) return { readings: [], reason: 'wifi_off' };
   return { readings: [], reason: 'no_results' };
