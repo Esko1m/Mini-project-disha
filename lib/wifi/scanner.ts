@@ -26,15 +26,16 @@ function normalizeResults(results: any): any[] {
 function toReadings(results: any): APReading[] {
   return normalizeResults(results)
     .map((ap: any) => {
-      const bssid = ap?.BSSID ?? ap?.bssid ?? ap?.mac ?? '';
-      const ssid = ap?.SSID ?? ap?.ssid ?? '';
+      const rawBssid = ap?.BSSID ?? ap?.bssid ?? ap?.mac ?? '';
+      const ssid = String(ap?.SSID ?? ap?.ssid ?? '');
       const rssiRaw = ap?.level ?? ap?.RSSI ?? ap?.rssi ?? ap?.signalLevel;
       const frequencyRaw = ap?.frequency ?? ap?.freq ?? 0;
       const rssi = typeof rssiRaw === 'number' ? rssiRaw : Number(rssiRaw);
       const frequency = typeof frequencyRaw === 'number' ? frequencyRaw : Number(frequencyRaw);
+      const bssid = String(rawBssid || (ssid ? `ssid:${ssid}` : ''));
       return {
-        bssid: String(bssid),
-        ssid: String(ssid),
+        bssid,
+        ssid,
         rssi: Number.isFinite(rssi) ? rssi : -100,
         frequency: Number.isFinite(frequency) ? frequency : 0,
       };
@@ -45,15 +46,19 @@ function toReadings(results: any): APReading[] {
 async function ensureWifiScanPermission(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
   try {
-    const perms: string[] = [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
+    const perms: string[] = [
+      PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+      PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+    ];
     const nearbyPerm = (PermissionsAndroid.PERMISSIONS as any).NEARBY_WIFI_DEVICES;
     if (Number(Platform.Version) >= 33 && nearbyPerm) {
       perms.push(nearbyPerm);
     }
     const res = (await PermissionsAndroid.requestMultiple(perms as any)) as any;
     const fineOk = res[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED;
+    const coarseOk = res[PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED;
     const nearbyOk = !nearbyPerm || Number(Platform.Version) < 33 || res[nearbyPerm] === PermissionsAndroid.RESULTS.GRANTED;
-    return fineOk && nearbyOk;
+    return (fineOk || coarseOk) && nearbyOk;
   } catch {
     return false;
   }
@@ -83,7 +88,7 @@ export async function scanWifiDetailed(): Promise<ScanResult> {
   if (Platform.OS === 'ios') {
     try {
       const ssid = await WifiManager.getCurrentWifiSSID();
-      if (!ssid || ssid === '') return { readings: [], reason: 'no_results' };
+      if (!ssid) return { readings: [], reason: 'no_results' };
       return { readings: [], reason: 'no_results' };
     } catch {
       return { readings: [], reason: 'no_results' };
@@ -94,38 +99,41 @@ export async function scanWifiDetailed(): Promise<ScanResult> {
   if (!hasPerm) return { readings: [], reason: 'permission_denied' };
 
   const locationOn = await ensureLocationEnabled();
-  if (!locationOn) return { readings: [], reason: 'location_off' };
-
   const wifiOn = await ensureWifiEnabled();
-  if (!wifiOn) return { readings: [], reason: 'wifi_off' };
 
-  try {
-    const results = await WifiManager.reScanAndLoadWifiList();
-    const readings = toReadings(results);
-    if (readings.length > 0) return { readings };
-  } catch {}
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const results = await WifiManager.reScanAndLoadWifiList();
+      const readings = toReadings(results);
+      if (readings.length > 0) return { readings };
+    } catch {}
 
-  try {
-    const results = await WifiManager.loadWifiList();
-    const readings = toReadings(results);
-    if (readings.length > 0) return { readings };
-  } catch {}
+    try {
+      const results = await WifiManager.loadWifiList();
+      const readings = toReadings(results);
+      if (readings.length > 0) return { readings };
+    } catch {}
 
-  try {
-    const results = await (WifiManager as any).getWifiList?.();
-    const readings = toReadings(results);
-    if (readings.length > 0) return { readings };
-  } catch {}
+    try {
+      const results = await (WifiManager as any).getWifiList?.();
+      const readings = toReadings(results);
+      if (readings.length > 0) return { readings };
+    } catch {}
+
+    if (attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+  }
 
   try {
     const ssid = await WifiManager.getCurrentWifiSSID?.();
     const bssid = await (WifiManager as any).getBSSID?.();
     const level = await (WifiManager as any).getCurrentSignalStrength?.();
-    if (ssid && bssid) {
+    if (ssid) {
       const rssi = typeof level === 'number' ? level : Number(level);
       return {
         readings: [{
-          bssid: String(bssid),
+          bssid: String(bssid || `ssid:${ssid}`),
           ssid: String(ssid),
           rssi: Number.isFinite(rssi) ? rssi : -100,
           frequency: 0,
@@ -134,6 +142,8 @@ export async function scanWifiDetailed(): Promise<ScanResult> {
     }
   } catch {}
 
+  if (!locationOn) return { readings: [], reason: 'location_off' };
+  if (!wifiOn) return { readings: [], reason: 'wifi_off' };
   return { readings: [], reason: 'no_results' };
 }
 
