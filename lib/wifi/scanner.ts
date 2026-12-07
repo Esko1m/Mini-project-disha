@@ -1,5 +1,6 @@
 import { PermissionsAndroid, Platform } from 'react-native';
 import WifiManager from 'react-native-wifi-reborn';
+import * as Location from 'expo-location';
 import type { APReading } from '../../types';
 
 function normalizeResults(results: any): any[] {
@@ -51,6 +52,16 @@ async function ensureWifiScanPermission(): Promise<boolean> {
   }
 }
 
+async function ensureLocationEnabled(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    const enabled = await Location.hasServicesEnabledAsync();
+    return !!enabled;
+  } catch {
+    return true;
+  }
+}
+
 export async function scanWifi(): Promise<APReading[]> {
   if (Platform.OS === 'ios') {
     try {
@@ -62,7 +73,9 @@ export async function scanWifi(): Promise<APReading[]> {
     }
   }
 
-  await ensureWifiScanPermission();
+  const hasPerm = await ensureWifiScanPermission();
+  const locationOn = await ensureLocationEnabled();
+  if (!hasPerm || !locationOn) return [];
 
   try {
     const results = await WifiManager.reScanAndLoadWifiList();
@@ -72,6 +85,12 @@ export async function scanWifi(): Promise<APReading[]> {
 
   try {
     const results = await WifiManager.loadWifiList();
+    const readings = toReadings(results);
+    if (readings.length > 0) return readings;
+  } catch {}
+
+  try {
+    const results = await (WifiManager as any).getWifiList?.();
     const readings = toReadings(results);
     if (readings.length > 0) return readings;
   } catch {}
