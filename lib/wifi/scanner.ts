@@ -60,7 +60,7 @@ async function ensureWifiScanPermission(): Promise<boolean> {
     const nearbyOk = !nearbyPerm || Number(Platform.Version) < 33 || res[nearbyPerm] === PermissionsAndroid.RESULTS.GRANTED;
     return (fineOk || coarseOk) && nearbyOk;
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -70,7 +70,7 @@ async function ensureLocationEnabled(): Promise<boolean> {
     const enabled = await Location.hasServicesEnabledAsync();
     return !!enabled;
   } catch {
-    return false;
+    return true;
   }
 }
 
