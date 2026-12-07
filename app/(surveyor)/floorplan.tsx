@@ -69,8 +69,17 @@ export default function FloorPlanViewScreen() {
         const enabled = await Location.hasServicesEnabledAsync();
         if (!enabled) {
           setScanning(false);
-          tts.speak('Turn on phone Location/GPS, then try scanning again.', 'high');
-          Alert.alert('Location is off', 'Turn on Location/GPS on your phone, then scan again.');
+          tts.speak('Turn on phone Location or GPS, then try scanning again.', 'high');
+          Alert.alert('Location is off', 'Turn ON Location/GPS, then scan again.');
+          return;
+        }
+      } catch {}
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          setScanning(false);
+          tts.speak('Location permission is required for WiFi scanning.', 'high');
+          Alert.alert('Permission needed', 'Allow Location permission (and Nearby devices on Android 13+) then scan again.');
           return;
         }
       } catch {}
