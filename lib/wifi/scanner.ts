@@ -3,6 +3,13 @@ import WifiManager from 'react-native-wifi-reborn';
 import * as Location from 'expo-location';
 import type { APReading } from '../../types';
 
+export type ScanFailureReason = 'permission_denied' | 'location_off' | 'wifi_off' | 'no_results';
+
+export interface ScanResult {
+  readings: APReading[];
+  reason?: ScanFailureReason;
+}
+
 function normalizeResults(results: any): any[] {
   if (!results) return [];
   if (typeof results === 'string') {
@@ -48,7 +55,7 @@ async function ensureWifiScanPermission(): Promise<boolean> {
     const nearbyOk = !nearbyPerm || Number(Platform.Version) < 33 || res[nearbyPerm] === PermissionsAndroid.RESULTS.GRANTED;
     return fineOk && nearbyOk;
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -58,41 +65,56 @@ async function ensureLocationEnabled(): Promise<boolean> {
     const enabled = await Location.hasServicesEnabledAsync();
     return !!enabled;
   } catch {
-    return true;
+    return false;
   }
 }
 
-export async function scanWifi(): Promise<APReading[]> {
+async function ensureWifiEnabled(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    if (typeof (WifiManager as any).isEnabled === 'function') {
+      return !!(await (WifiManager as any).isEnabled());
+    }
+  } catch {}
+  return true;
+}
+
+export async function scanWifiDetailed(): Promise<ScanResult> {
   if (Platform.OS === 'ios') {
     try {
       const ssid = await WifiManager.getCurrentWifiSSID();
-      if (!ssid || ssid === '') return [];
-      return [];
+      if (!ssid || ssid === '') return { readings: [], reason: 'no_results' };
+      return { readings: [], reason: 'no_results' };
     } catch {
-      return [];
+      return { readings: [], reason: 'no_results' };
     }
   }
 
   const hasPerm = await ensureWifiScanPermission();
+  if (!hasPerm) return { readings: [], reason: 'permission_denied' };
+
   const locationOn = await ensureLocationEnabled();
-  if (!hasPerm || !locationOn) return [];
+  if (!locationOn) return { readings: [], reason: 'location_off' };
+
+  const wifiOn = await ensureWifiEnabled();
+  if (!wifiOn) return { readings: [], reason: 'wifi_off' };
 
   try {
     const results = await WifiManager.reScanAndLoadWifiList();
     const readings = toReadings(results);
-    if (readings.length > 0) return readings;
+    if (readings.length > 0) return { readings };
   } catch {}
 
   try {
     const results = await WifiManager.loadWifiList();
     const readings = toReadings(results);
-    if (readings.length > 0) return readings;
+    if (readings.length > 0) return { readings };
   } catch {}
 
   try {
     const results = await (WifiManager as any).getWifiList?.();
     const readings = toReadings(results);
-    if (readings.length > 0) return readings;
+    if (readings.length > 0) return { readings };
   } catch {}
 
   try {
@@ -101,16 +123,23 @@ export async function scanWifi(): Promise<APReading[]> {
     const level = await (WifiManager as any).getCurrentSignalStrength?.();
     if (ssid && bssid) {
       const rssi = typeof level === 'number' ? level : Number(level);
-      return [{
-        bssid: String(bssid),
-        ssid: String(ssid),
-        rssi: Number.isFinite(rssi) ? rssi : -100,
-        frequency: 0,
-      }];
+      return {
+        readings: [{
+          bssid: String(bssid),
+          ssid: String(ssid),
+          rssi: Number.isFinite(rssi) ? rssi : -100,
+          frequency: 0,
+        }],
+      };
     }
   } catch {}
 
-  return [];
+  return { readings: [], reason: 'no_results' };
+}
+
+export async function scanWifi(): Promise<APReading[]> {
+  const result = await scanWifiDetailed();
+  return result.readings;
 }
 
 export function scanWifiWithTimeout(timeoutMs = 6000): Promise<APReading[]> {
@@ -134,6 +163,31 @@ export function scanWifiWithTimeout(timeoutMs = 6000): Promise<APReading[]> {
         settled = true;
         clearTimeout(timer);
         resolve([]);
+      });
+  });
+}
+
+export function scanWifiDetailedWithTimeout(timeoutMs = 6000): Promise<ScanResult> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve({ readings: [], reason: 'no_results' });
+    }, timeoutMs);
+
+    scanWifiDetailed()
+      .then((result) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(result);
+      })
+      .catch(() => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ readings: [], reason: 'no_results' });
       });
   });
 }

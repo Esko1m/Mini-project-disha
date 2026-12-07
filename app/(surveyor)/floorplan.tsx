@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, Alert, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { useSurveyStore } from '../../store/surveyStore';
-import { scanWifiWithTimeout } from '../../lib/wifi/scanner';
+import { scanWifiDetailedWithTimeout } from '../../lib/wifi/scanner';
 import { deleteSurveyDraft, getSurveyDrafts, saveSurveyDraft } from '../../lib/storage/localDb';
 import { tts } from '../../lib/speech/tts';
 
@@ -85,11 +85,21 @@ export default function FloorPlanViewScreen() {
       } catch {}
     }
 
-    const scan = await scanWifiWithTimeout(15000);
+    const result = await scanWifiDetailedWithTimeout(15000);
+    const scan = result.readings;
     setScanning(false);
     if (scan.length === 0) {
-      tts.speak('No WiFi networks found. Turn on WiFi and Location, allow nearby WiFi permission, then try again.', 'high');
-      Alert.alert('No WiFi found', 'Turn ON WiFi and Location/GPS, allow Nearby WiFi/Location permission, then tap the point again.');
+      const reason = result.reason;
+      const msg =
+        reason === 'permission_denied'
+          ? 'WiFi/Location permission denied. Allow Location and Nearby WiFi permission.'
+          : reason === 'location_off'
+          ? 'Location is off. Turn ON Location/GPS and try again.'
+          : reason === 'wifi_off'
+          ? 'WiFi is off. Turn ON WiFi and try again.'
+          : 'No WiFi networks found. Turn ON WiFi and Location, allow permission, then tap again.';
+      tts.speak(msg, 'high');
+      Alert.alert('No WiFi found', msg);
       return;
     }
     const label = `Point ${gp.x},${gp.y}`;
