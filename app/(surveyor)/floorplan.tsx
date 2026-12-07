@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, Alert } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, Alert, Platform } from 'react-native';
+import * as Location from 'expo-location';
 import { useSurveyStore } from '../../store/surveyStore';
 import { scanWifiWithTimeout } from '../../lib/wifi/scanner';
 import { deleteSurveyDraft, getSurveyDrafts, saveSurveyDraft } from '../../lib/storage/localDb';
@@ -62,10 +63,24 @@ export default function FloorPlanViewScreen() {
     setScanning(true);
     const buildingId = survey.buildingId || 'demo-mall';
     tts.speak('Scanning WiFi...', 'normal');
+
+    if (Platform.OS === 'android') {
+      try {
+        const enabled = await Location.hasServicesEnabledAsync();
+        if (!enabled) {
+          setScanning(false);
+          tts.speak('Turn on phone Location/GPS, then try scanning again.', 'high');
+          Alert.alert('Location is off', 'Turn on Location/GPS on your phone, then scan again.');
+          return;
+        }
+      } catch {}
+    }
+
     const scan = await scanWifiWithTimeout(15000);
     setScanning(false);
     if (scan.length === 0) {
-      tts.speak('No WiFi networks found. This may be due to missing WiFi permission. Please ensure WiFi permission is granted in the app settings, or move to an area with more access points.', 'normal');
+      tts.speak('No WiFi networks found. Turn on WiFi and Location, allow nearby WiFi permission, then try again.', 'high');
+      Alert.alert('No WiFi found', 'Turn ON WiFi and Location/GPS, allow Nearby WiFi/Location permission, then tap the point again.');
       return;
     }
     const label = `Point ${gp.x},${gp.y}`;
