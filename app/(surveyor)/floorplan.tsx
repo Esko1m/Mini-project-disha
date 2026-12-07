@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, Alert } from 'react-native';
 import { useSurveyStore } from '../../store/surveyStore';
 import { scanWifiWithTimeout } from '../../lib/wifi/scanner';
 import { deleteSurveyDraft, getSurveyDrafts, saveSurveyDraft } from '../../lib/storage/localDb';
@@ -62,18 +62,19 @@ export default function FloorPlanViewScreen() {
     setScanning(true);
     const buildingId = survey.buildingId || 'demo-mall';
     tts.speak('Scanning WiFi...', 'normal');
-    const scan = await scanWifiWithTimeout();
+    const scan = await scanWifiWithTimeout(15000);
     setScanning(false);
     if (scan.length === 0) {
-      tts.speak('No WiFi networks found. Move to a different location and try again.', 'normal');
+      tts.speak('No WiFi networks found. This may be due to missing WiFi permission. Please ensure WiFi permission is granted in the app settings, or move to an area with more access points.', 'normal');
       return;
     }
+    const label = `Point ${gp.x},${gp.y}`;
     const reading = {
       building_id: buildingId,
       floor: survey.floor,
       x: gp.x,
       y: gp.y,
-      label: `Point ${gp.x},${gp.y}`,
+      label,
       readings: scan,
       surveyed_at: new Date().toISOString(),
     };

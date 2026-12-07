@@ -100,4 +100,6 @@ export type Intent =
   | { type: 'stop' }
   | { type: 'help' }
   | { type: 'whats_around' }
+  | { type: 'open_building'; building: string }
+  | { type: 'open_surveyor' }
   | { type: 'unknown' };

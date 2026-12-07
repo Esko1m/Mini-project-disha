@@ -2,6 +2,14 @@ import type { Intent } from '../../types';
 
 const patterns: Array<{ regex: RegExp; intent: (m: RegExpMatchArray) => Intent }> = [
   {
+    regex: /surveyor mode|open surveyor|surveyor|survey mode/i,
+    intent: () => ({ type: 'open_surveyor' }),
+  },
+  {
+    regex: /open (?:building\s*)?(.+)|select (?:building\s*)?(.+)|choose (?:building\s*)?(.+)|^(?:building|room)\s+(.+)$/i,
+    intent: (m) => ({ type: 'open_building', building: (m[1] || m[2] || m[3] || m[4]).trim() }),
+  },
+  {
     regex: /navigate to (.+)|take me to (.+)|go to (.+)|show me way to (.+)/i,
     intent: (m) => ({ type: 'navigate', destination: (m[1] || m[2] || m[3] || m[4]).trim() }),
   },
