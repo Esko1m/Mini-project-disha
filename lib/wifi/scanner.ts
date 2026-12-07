@@ -147,9 +147,9 @@ export async function scanWifiDetailed(): Promise<ScanResult> {
     }
   } catch {}
 
-  if (!hasPerm) return { readings: [], reason: 'permission_denied' };
-  if (!locationOn) return { readings: [], reason: 'location_off' };
   if (!wifiOn) return { readings: [], reason: 'wifi_off' };
+  if (!locationOn) return { readings: [], reason: 'location_off' };
+  if (!hasPerm) return { readings: [], reason: 'permission_denied' };
   return { readings: [], reason: 'no_results' };
 }
 
