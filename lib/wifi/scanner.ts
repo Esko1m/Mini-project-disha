@@ -95,6 +95,21 @@ export async function scanWifi(): Promise<APReading[]> {
     if (readings.length > 0) return readings;
   } catch {}
 
+  try {
+    const ssid = await WifiManager.getCurrentWifiSSID?.();
+    const bssid = await (WifiManager as any).getBSSID?.();
+    const level = await (WifiManager as any).getCurrentSignalStrength?.();
+    if (ssid && bssid) {
+      const rssi = typeof level === 'number' ? level : Number(level);
+      return [{
+        bssid: String(bssid),
+        ssid: String(ssid),
+        rssi: Number.isFinite(rssi) ? rssi : -100,
+        frequency: 0,
+      }];
+    }
+  } catch {}
+
   return [];
 }
 
